@@ -1,0 +1,102 @@
+name: Build HIGHBEE Android APK & AAB
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["main", "master"]
+    paths:
+      - "android-app/**"
+      - ".github/workflows/android-build.yml"
+
+jobs:
+  build-android:
+    name: Test, Build & Verify APK and AAB
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android 35 SDK & Build-Tools
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Decode optional Play upload keystore
+        id: keystore
+        env:
+          HIGHBEE_KEYSTORE_BASE64: ${{ secrets.HIGHBEE_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$HIGHBEE_KEYSTORE_BASE64" ]; then
+            echo "$HIGHBEE_KEYSTORE_BASE64" | base64 --decode > "${RUNNER_TEMP}/highbee-release.jks"
+            echo "HIGHBEE_KEYSTORE_PATH=${RUNNER_TEMP}/highbee-release.jks" >> "$GITHUB_ENV"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "Release keystore configured for AAB signing."
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "No release keystore secrets found; AAB will be built unsigned for Play signing setup."
+          fi
+
+      - name: Run unit tests & build APK + AAB
+        working-directory: android-app
+        env:
+          HIGHBEE_KEYSTORE_PASSWORD: ${{ secrets.HIGHBEE_KEYSTORE_PASSWORD }}
+          HIGHBEE_KEY_ALIAS: ${{ secrets.HIGHBEE_KEY_ALIAS }}
+          HIGHBEE_KEY_PASSWORD: ${{ secrets.HIGHBEE_KEY_PASSWORD }}
+        run: |
+          gradle testDebugUnitTest assembleDebug bundleRelease --no-daemon
+
+      - name: Verify APK package ID and signature
+        working-directory: android-app
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          AAB="app/build/outputs/bundle/release/app-release.aab"
+          test -f "$APK"
+          test -f "$AAB"
+          BUILD_TOOLS="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/35.0.0"
+          echo "=== Package Verification ==="
+          "$BUILD_TOOLS/aapt2" dump badging "$APK" | grep -E "package:|application-label:"
+          echo "=== Debug APK Signature Verification ==="
+          "$BUILD_TOOLS/apksigner" verify --verbose "$APK"
+          cp "$APK" highbee-debug.apk
+          cp "$AAB" highbee-release.aab
+          ls -lh highbee-debug.apk highbee-release.aab
+
+      - name: Upload signed debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: highbee-debug-apk
+          path: android-app/highbee-debug.apk
+          retention-days: 30
+
+      - name: Upload release Android App Bundle (AAB)
+        uses: actions/upload-artifact@v4
+        with:
+          name: highbee-release-aab
+          path: android-app/highbee-release.aab
+          retention-days: 30
+
+      - name: Upload JUnit unit test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: highbee-unit-test-report
+          path: android-app/app/build/reports/tests/testDebugUnitTest/
+          retention-days: 30
+
+      - name: Cleanup temporary keystore
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/highbee-release.jks"

@@ -1,0 +1,203 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-canvas: #f6f8fb;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #edf1f7;
+  --color-ink: #0f172a;
+  --color-ink-secondary: #475569;
+  --color-ink-muted: #64748b;
+  --color-line: #e2e8f0;
+  --color-accent: #2563eb;
+  --color-accent-hover: #1d4ed8;
+  --color-accent-soft: #eff6ff;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+  }
+
+  button, a, input, select, textarea {
+    font-family: inherit;
+  }
+}
+
+/* Smooth luminous orb compositor-only animations */
+@keyframes vela-breathe-sleep {
+  0%, 100% {
+    transform: scale(0.96);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scale(1.02);
+    opacity: 0.92;
+  }
+}
+
+@keyframes vela-breathe-standby {
+  0%, 100% {
+    transform: scale(0.985) rotate(0deg);
+    opacity: 0.88;
+  }
+  50% {
+    transform: scale(1.04) rotate(8deg);
+    opacity: 1;
+  }
+}
+
+@keyframes vela-bloom-active {
+  0%, 100% {
+    transform: scale(1) rotate(0deg);
+  }
+  35% {
+    transform: scale(1.06) rotate(12deg);
+  }
+  70% {
+    transform: scale(1.02) rotate(-8deg);
+  }
+}
+
+@keyframes vela-orbit-slow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes vela-orbit-reverse {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes vela-ripple {
+  0% {
+    transform: scale(0.86);
+    opacity: 0.45;
+  }
+  100% {
+    transform: scale(1.42);
+    opacity: 0;
+  }
+}
+
+@keyframes vela-wave-bar {
+  0%, 100% {
+    transform: scaleY(0.28);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes vela-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes vela-slide-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes vela-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.anim-breathe-sleep {
+  animation: vela-breathe-sleep 6s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+
+.anim-breathe-standby {
+  animation: vela-breathe-standby 4.2s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+
+.anim-bloom-active {
+  animation: vela-bloom-active 3s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.anim-orbit-slow {
+  animation: vela-orbit-slow 24s linear infinite;
+}
+
+.anim-orbit-reverse {
+  animation: vela-orbit-reverse 18s linear infinite;
+}
+
+.anim-ripple {
+  animation: vela-ripple 2.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.anim-ripple-delayed {
+  animation: vela-ripple 2.4s cubic-bezier(0.16, 1, 0.3, 1) 1.2s infinite;
+}
+
+.anim-rise-in {
+  animation: vela-rise-in 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.anim-slide-in-right {
+  animation: vela-slide-in-right 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-breathe-sleep,
+  .anim-breathe-standby,
+  .anim-bloom-active,
+  .anim-orbit-slow,
+  .anim-orbit-reverse,
+  .anim-ripple,
+  .anim-ripple-delayed,
+  .anim-rise-in,
+  .anim-slide-in-right {
+    animation: none !important;
+  }
+}

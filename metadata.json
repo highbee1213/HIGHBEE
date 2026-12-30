@@ -1,0 +1,6 @@
+{
+  "name": "Vela Voice Assistant",
+  "description": "A hands-free light-theme voice assistant with wake-word listening, sleep-wake standby, and automated actions across messaging and productivity apps.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

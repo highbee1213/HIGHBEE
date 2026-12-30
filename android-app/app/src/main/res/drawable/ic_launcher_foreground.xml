@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer luminous halo ring -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,26 A28,28 0 1,0 54,82 A28,28 0 1,0 54,26 Z"
+        android:strokeAlpha="0.5"
+        android:strokeColor="#2563EB"
+        android:strokeWidth="2.5" />
+    <!-- Core white sphere -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,32 A22,22 0 1,0 54,76 A22,22 0 1,0 54,32 Z" />
+    <!-- Harmonic acoustic bars representing HIGHBEE voice -->
+    <path
+        android:fillColor="#2563EB"
+        android:pathData="M43,49h3.2a1.6,1.6 0 0,1 1.6,1.6v6.8a1.6,1.6 0 0,1 -1.6,1.6H43a1.6,1.6 0 0,1 -1.6,-1.6v-6.8A1.6,1.6 0 0,1 43,49z" />
+    <path
+        android:fillColor="#2563EB"
+        android:pathData="M52.4,42h3.2a1.6,1.6 0 0,1 1.6,1.6v20.8a1.6,1.6 0 0,1 -1.6,1.6h-3.2a1.6,1.6 0 0,1 -1.6,-1.6v-20.8A1.6,1.6 0 0,1 52.4,42z" />
+    <path
+        android:fillColor="#0D9488"
+        android:pathData="M61.8,47h3.2a1.6,1.6 0 0,1 1.6,1.6v10.8a1.6,1.6 0 0,1 -1.6,1.6h-3.2a1.6,1.6 0 0,1 -1.6,-1.6v-10.8A1.6,1.6 0 0,1 61.8,47z" />
+</vector>
