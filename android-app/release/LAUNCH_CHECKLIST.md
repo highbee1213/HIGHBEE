@@ -17,7 +17,7 @@
 - [x] Generated opaque RGB store icons: `ios-app/Highbee/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png`, `ios-app/release/highbee-appstore-icon-1024.png`, `android-app/release/highbee-store-icon-512.png`, and `android-app/release/highbee-feature-graphic-1024x500.png`.
 - [x] Configured GitHub Actions workflows for both platforms:
   - `.github/workflows/android-build.yml` — runs `testDebugUnitTest assembleDebug`, verifies `com.highbeenetrox.highbee` & signature, and builds/verifies signed `highbee-release.apk` and `highbee-release.aab` when signing secrets are set.
-  - `.github/workflows/ios-build.yml` — generates `HIGHBEE.xcodeproj` via XcodeGen on `macos-14`, lints `Info.plist` & `PrivacyInfo.xcprivacy`, runs `HIGHBEETests` on iOS Simulator, and builds an unsigned Release `HIGHBEE.xcarchive`.
+  - `.github/workflows/ios-build.yml` — generates `HIGHBEE.xcodeproj` via XcodeGen on `macos-15`, lints `Info.plist` & `PrivacyInfo.xcprivacy`, runs `HIGHBEETests` on iOS Simulator, and builds an unsigned Release `HIGHBEE.xcarchive`.
 - [x] `highbee-android-app.zip` and `highbee-ios-app.zip` archives verified with `unzip -t`.
 
 ## Requires GitHub Sync / Signing Secrets / Physical Devices / Store Consoles
