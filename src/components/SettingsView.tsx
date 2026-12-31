@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Volume2 } from "lucide-react";
 import type { AssistantPreferences } from "../types/assistant";
 
@@ -82,6 +83,23 @@ export function SettingsView({
   onTestVoice,
   onRestartListener,
 }: SettingsViewProps) {
+  const [darkMode, setDarkMode] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem("highbee_theme_mode") === "dark";
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    document.documentElement.classList.toggle("highbee-dark", darkMode);
+    try {
+      window.localStorage.setItem("highbee_theme_mode", darkMode ? "dark" : "light");
+    } catch {
+      // ignore storage restriction
+    }
+  }, [darkMode]);
+
   return (
     <div className="anim-rise-in space-y-6 max-w-4xl">
       <div>
@@ -304,14 +322,22 @@ export function SettingsView({
             </span>
           </div>
         </div>
-        <p className="mt-4 pt-4 border-t border-[#F1F5F9] text-xs text-[#64748B] leading-relaxed">
-          <strong className="text-[#0F172A]">What works on your real phone vs. what needs a native app:</strong>{" "}
-          This web app runs in your browser, so Apple and Google block websites from silently pressing
-          &ldquo;Send&rdquo; inside WhatsApp or changing OS switches like Wi-Fi, Bluetooth, or Flashlight.
-          When you save your real contacts in <strong>Apps &rarr; Contacts</strong> (or import them from
-          your phone in Chrome on Android), Highbee launches your actual WhatsApp, Messages, Phone,
-          Mail, Maps, and Spotify apps pre-filled with your message and recipient. To run completely
-          hands-free with OS-level auto-sending on Android, install the companion package below.
+        <div className="mt-4 pt-4 border-t border-[#F1F5F9]">
+          <ToggleRow
+            title="Dark theme"
+            description="Switch between HIGHBEE's signature light theme and a low-glare dark interface."
+            checked={darkMode}
+            onToggle={() => setDarkMode((prev) => !prev)}
+          />
+        </div>
+        <p className="mt-2 pt-4 border-t border-[#F1F5F9] text-xs text-[#64748B] leading-relaxed">
+          <strong className="text-[#0F172A]">Platform capabilities:</strong>{" "}
+          This web app runs directly in desktop and mobile browsers, launching your real WhatsApp,
+          Messages, Phone, Mail, Maps, and Spotify apps pre-filled. For OS-level app discovery,
+          Accessibility confirmation, foreground wake-word listening on Android, or native Siri App
+          Intents on iPhone/iPad, download the standalone native projects below. Created by{" "}
+          <strong>Lukman Ibrahim Olayiwola</strong>, founder of{" "}
+          <strong>HIGHBEENETROX Innovation</strong>.
         </p>
       </section>
 

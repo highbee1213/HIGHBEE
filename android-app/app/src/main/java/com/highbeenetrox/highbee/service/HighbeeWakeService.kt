@@ -135,10 +135,14 @@ class HighbeeWakeService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_SLEEP -> {
+                cancelIdleSleep()
                 audioEngine.stopAll()
+                destroyRecognizer()
+                wakeLock?.let { if (it.isHeld) it.release() }
+                wakeLock = null
                 if (prefsStore.preferencesFlow.value.playChimes) audioEngine.playSleepChime()
                 hideFloatingOrb()
-                updateSnapshot(phase = AssistantPhase.SLEEPING, interim = "")
+                updateSnapshot(phase = AssistantPhase.SLEEPING, status = "Resting", interim = "")
                 updateNotification("Resting · Tap Wake to resume")
                 return START_STICKY
             }
@@ -206,6 +210,7 @@ class HighbeeWakeService : Service() {
 
     override fun onDestroy() {
         cancelIdleSleep()
+        mainHandler.removeCallbacksAndMessages(null)
         hideFloatingOrb()
         destroyRecognizer()
         wakeLock?.let { if (it.isHeld) it.release() }
@@ -222,10 +227,19 @@ class HighbeeWakeService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     private fun stopSelfCleanly() {
+        cancelIdleSleep()
+        mainHandler.removeCallbacksAndMessages(null)
         audioEngine.stopAll()
         hideFloatingOrb()
         destroyRecognizer()
+        wakeLock?.let { if (it.isHeld) it.release() }
+        wakeLock = null
         prefsStore.updatePreferences { it.copy(backgroundListening = false) }
+        _snapshotFlow.value = _snapshotFlow.value.copy(
+            isRunning = false,
+            phase = AssistantPhase.SLEEPING,
+            listenerStatus = "Stopped"
+        )
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -245,6 +259,9 @@ class HighbeeWakeService : Service() {
     }
 
     private fun startOrRestartRecognizer() {
+        if (!ensureMicPermission() || !_snapshotFlow.value.isRunning || _snapshotFlow.value.phase == AssistantPhase.SLEEPING) {
+            return
+        }
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
             updateSnapshot(
                 status = "Speech recognition unavailable",
@@ -291,7 +308,11 @@ class HighbeeWakeService : Service() {
                 }
                 retryAttempt = (retryAttempt + 1).coerceAtMost(5)
                 val backoffMs = 300L * retryAttempt
-                mainHandler.postDelayed({ startOrRestartRecognizer() }, backoffMs)
+                mainHandler.postDelayed({
+                    if (_snapshotFlow.value.isRunning && _snapshotFlow.value.phase != AssistantPhase.SLEEPING) {
+                        startOrRestartRecognizer()
+                    }
+                }, backoffMs)
             }
 
             override fun onResults(results: Bundle?) {
@@ -300,7 +321,11 @@ class HighbeeWakeService : Service() {
                 if (text.isNotEmpty()) {
                     handleUtterance(text, matches)
                 }
-                mainHandler.postDelayed({ startOrRestartRecognizer() }, 250L)
+                mainHandler.postDelayed({
+                    if (_snapshotFlow.value.isRunning && _snapshotFlow.value.phase != AssistantPhase.SLEEPING) {
+                        startOrRestartRecognizer()
+                    }
+                }, 250L)
             }
 
             override fun onPartialResults(partialResults: Bundle?) {
@@ -336,7 +361,11 @@ class HighbeeWakeService : Service() {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US")
         }
         runCatching { sr.startListening(listenIntent) }.onFailure {
-            mainHandler.postDelayed({ startOrRestartRecognizer() }, 900L)
+            mainHandler.postDelayed({
+                if (_snapshotFlow.value.isRunning && _snapshotFlow.value.phase != AssistantPhase.SLEEPING) {
+                    startOrRestartRecognizer()
+                }
+            }, 900L)
         }
     }
 
@@ -410,8 +439,13 @@ class HighbeeWakeService : Service() {
         val resolvedPhone = matched?.phone.orEmpty()
 
         if (plan.intent == "go_to_sleep") {
+            cancelIdleSleep()
+            destroyRecognizer()
+            wakeLock?.let { if (it.isHeld) it.release() }
+            wakeLock = null
             if (prefs.playChimes) audioEngine.playSleepChime()
             hideFloatingOrb()
+            updateNotification("Resting · Tap Wake to resume")
             speakReply(plan.spokenReply, AssistantPhase.SLEEPING)
             return
         }

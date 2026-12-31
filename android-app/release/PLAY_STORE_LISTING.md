@@ -9,7 +9,7 @@
 - **Version Name:** `1.0.0`
 - **Version Code:** `1`
 - **Min / Target SDK:** `26` (Android 8.0) / `35` (Android 15)
-- **Privacy Policy URL (live after publishing):** `https://<your-production-domain>/privacy`
+- **Privacy Policy URL (live once published on shared URL):** `https://ais-pre-fl5imscyxran2hz46kzehp-396244010505.europe-west1.run.app/privacy`
 
 ## Short Description (78 / 80 chars)
 Hands-free voice assistant with wake phrase, orb & confirmed phone app actions
@@ -30,8 +30,9 @@ Say "Hey Highbee" (or set your own custom wake phrase) to wake the luminous HIGH
 ### Permissions Notice
 Optional OS permissions (Microphone, Contacts, Accessibility Service, Display Over Other Apps, Phone, Camera for flashlight, Notifications) are requested transparently inside Settings with live status indicators.
 
-## Visual Assets Checklist (Still Required Before Play Upload)
+## Visual Assets Checklist
 - [x] Adaptive Launcher Icon vector (`ic_launcher_foreground.xml` / `ic_launcher_background.xml`)
-- [ ] Export 512×512 PNG Hi-Res Store Icon from the vector icon
-- [ ] 1024×500 PNG Feature Graphic
+- [x] 512×512 PNG Hi-Res Store Icon (`android-app/release/highbee-store-icon-512.png`, opaque RGB)
+- [x] 1024×500 PNG Feature Graphic (`android-app/release/highbee-feature-graphic-1024x500.png`, opaque RGB)
 - [ ] 4–8 Phone Screenshots (1080×2400 or 1080×1920): Assistant Orb, Wake Service Active, Message Confirmation Gate, Apps & Contacts, History, Settings & Permissions
+- [ ] Short Accessibility Service demo video showing explicit user confirmation before any message send

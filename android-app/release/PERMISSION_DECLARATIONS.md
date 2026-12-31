@@ -4,10 +4,10 @@ Use these disclosures when filling out **App content** in Google Play Console.
 
 ## AccessibilityService (`android.permission.BIND_ACCESSIBILITY_SERVICE`)
 - **Is it an accessibility tool?** No (automation/assistant support — requires prominent in-app disclosure and explicit consent dialog in Play Console review).
-- **Declared purpose:** When a user speaks or types a messaging command, HIGHBEE verifies a unique contact match with a valid phone number, opens the chat pre-filled, verifies the active chat header matches that contact's name or trailing phone digits on screen, and taps the Send button in WhatsApp, WhatsApp Business, Google Messages, or Telegram.
+- **Declared purpose:** After the user speaks or types a messaging command, HIGHBEE verifies the intended contact from local Contacts, previews the recipient and message, and **waits for explicit user confirmation**. Only after confirmation does AccessibilityService verify the active chat header on screen and tap Send in WhatsApp, WhatsApp Business, Google Messages, or Telegram.
 - **Safety guarantees:**
+  - Never sends a message without explicit user confirmation (`requireMessageConfirmation = true` by default).
   - Never clicks Send if the active chat header belongs to a different contact or does not match.
-  - Automatically pauses for user confirmation if multiple contacts match, the contact has no phone number, or the user turns on *Always ask before sending messages*.
   - Auto-expires pending send requests after 15 seconds.
   - Does not collect passwords, keystrokes, browsing history, or unrelated screen content.
   - Does not modify system settings or bypass Android security protections.

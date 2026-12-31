@@ -10,7 +10,7 @@ on:
 
 jobs:
   build-android:
-    name: Test, Build & Verify APK and AAB
+    name: Test, Build & Verify APK (and Signed Release APK/AAB)
     runs-on: ubuntu-latest
 
     steps:
@@ -35,54 +35,113 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Decode optional Play upload keystore
+      - name: Check optional release signing credentials
         id: keystore
         env:
           HIGHBEE_KEYSTORE_BASE64: ${{ secrets.HIGHBEE_KEYSTORE_BASE64 }}
+          HIGHBEE_KEYSTORE_PASSWORD: ${{ secrets.HIGHBEE_KEYSTORE_PASSWORD }}
+          HIGHBEE_KEY_ALIAS: ${{ secrets.HIGHBEE_KEY_ALIAS }}
+          HIGHBEE_KEY_PASSWORD: ${{ secrets.HIGHBEE_KEY_PASSWORD }}
         run: |
-          if [ -n "$HIGHBEE_KEYSTORE_BASE64" ]; then
+          if [ -n "$HIGHBEE_KEYSTORE_BASE64" ] && [ -n "$HIGHBEE_KEYSTORE_PASSWORD" ] && [ -n "$HIGHBEE_KEY_ALIAS" ] && [ -n "$HIGHBEE_KEY_PASSWORD" ]; then
             echo "$HIGHBEE_KEYSTORE_BASE64" | base64 --decode > "${RUNNER_TEMP}/highbee-release.jks"
             echo "HIGHBEE_KEYSTORE_PATH=${RUNNER_TEMP}/highbee-release.jks" >> "$GITHUB_ENV"
             echo "signed=true" >> "$GITHUB_OUTPUT"
-            echo "Release keystore configured for AAB signing."
+            echo "Release signing credentials detected — will build signed release APK and AAB."
           else
             echo "signed=false" >> "$GITHUB_OUTPUT"
-            echo "No release keystore secrets found; AAB will be built unsigned for Play signing setup."
+            echo "Release signing secrets not configured — building verified debug APK only."
           fi
 
-      - name: Run unit tests & build APK + AAB
+      - name: Run unit tests & build debug APK
+        working-directory: android-app
+        run: |
+          gradle testDebugUnitTest assembleDebug --no-daemon
+
+      - name: Build signed release APK & AAB (when signing credentials exist)
+        if: steps.keystore.outputs.signed == 'true'
         working-directory: android-app
         env:
           HIGHBEE_KEYSTORE_PASSWORD: ${{ secrets.HIGHBEE_KEYSTORE_PASSWORD }}
           HIGHBEE_KEY_ALIAS: ${{ secrets.HIGHBEE_KEY_ALIAS }}
           HIGHBEE_KEY_PASSWORD: ${{ secrets.HIGHBEE_KEY_PASSWORD }}
         run: |
-          gradle testDebugUnitTest assembleDebug bundleRelease --no-daemon
+          gradle assembleRelease bundleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk highbee-release.apk
+          cp app/build/outputs/bundle/release/app-release.aab highbee-release.aab
 
-      - name: Verify APK package ID and signature
+      - name: Verify debug APK package ID and signature
+        id: verify
         working-directory: android-app
         run: |
           APK="app/build/outputs/apk/debug/app-debug.apk"
-          AAB="app/build/outputs/bundle/release/app-release.aab"
           test -f "$APK"
-          test -f "$AAB"
           BUILD_TOOLS="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/35.0.0"
-          echo "=== Package Verification ==="
-          "$BUILD_TOOLS/aapt2" dump badging "$APK" | grep -E "package:|application-label:"
-          echo "=== Debug APK Signature Verification ==="
+          BADGING="$("$BUILD_TOOLS/aapt2" dump badging "$APK")"
+          echo "$BADGING" | grep -E "package:|application-label:"
+          echo "$BADGING" | grep -q "name='com.highbeenetrox.highbee'" || {
+            echo "::error::APK package ID does not match com.highbeenetrox.highbee"
+            exit 1
+          }
           "$BUILD_TOOLS/apksigner" verify --verbose "$APK"
           cp "$APK" highbee-debug.apk
-          cp "$AAB" highbee-release.aab
-          ls -lh highbee-debug.apk highbee-release.aab
+          SIZE="$(du -h highbee-debug.apk | cut -f1)"
+          echo "apk_size=$SIZE" >> "$GITHUB_OUTPUT"
 
-      - name: Upload signed debug APK artifact
+      - name: Verify signed release APK package ID and signature
+        id: verify_release
+        if: steps.keystore.outputs.signed == 'true'
+        working-directory: android-app
+        run: |
+          APK="highbee-release.apk"
+          test -f "$APK"
+          BUILD_TOOLS="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/35.0.0"
+          BADGING="$("$BUILD_TOOLS/aapt2" dump badging "$APK")"
+          echo "$BADGING" | grep -E "package:|application-label:"
+          echo "$BADGING" | grep -q "name='com.highbeenetrox.highbee'" || {
+            echo "::error::Release APK package ID does not match com.highbeenetrox.highbee"
+            exit 1
+          }
+          "$BUILD_TOOLS/apksigner" verify --verbose "$APK"
+          APK_SIZE="$(du -h "$APK" | cut -f1)"
+          AAB_SIZE="$(du -h highbee-release.aab | cut -f1)"
+          echo "release_apk_size=$APK_SIZE" >> "$GITHUB_OUTPUT"
+          echo "release_aab_size=$AAB_SIZE" >> "$GITHUB_OUTPUT"
+
+      - name: Write build summary report
+        if: always()
+        run: |
+          {
+            echo "## HIGHBEE Android Build Report"
+            echo "- **Package ID:** \`com.highbeenetrox.highbee\`"
+            echo "- **Job Status:** \`${{ job.status }}\`"
+            echo "- **Debug APK:** ${{ steps.verify.outcome == 'success' && format('Verified (`highbee-debug.apk`, {0})', steps.verify.outputs.apk_size) || 'Not produced' }}"
+            echo "- **Signed Release APK:** ${{ steps.verify_release.outcome == 'success' && format('Verified (`highbee-release.apk`, {0})', steps.verify_release.outputs.release_apk_size) || 'Skipped (configure signing secrets to build)' }}"
+            echo "- **Signed Release AAB:** ${{ steps.verify_release.outcome == 'success' && format('Built (`highbee-release.aab`, {0})', steps.verify_release.outputs.release_aab_size) || 'Skipped (configure signing secrets to build)' }}"
+            echo "- **Unit Tests Report:** Uploaded as \`highbee-unit-test-report\`"
+            if [ "${{ job.status }}" != "success" ]; then
+              echo "- **Troubleshooting:** Check the failed step logs above and download \`highbee-unit-test-report\` for JUnit failure details."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload debug APK artifact
+        if: steps.verify.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: highbee-debug-apk
           path: android-app/highbee-debug.apk
           retention-days: 30
 
-      - name: Upload release Android App Bundle (AAB)
+      - name: Upload signed release APK artifact
+        if: steps.verify_release.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: highbee-release-apk
+          path: android-app/highbee-release.apk
+          retention-days: 30
+
+      - name: Upload signed release AAB artifact
+        if: steps.verify_release.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: highbee-release-aab

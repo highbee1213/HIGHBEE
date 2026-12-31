@@ -1,6 +1,7 @@
 package com.highbeenetrox.highbee.ui.theme
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -41,10 +42,25 @@ private val HighbeeLightScheme = lightColorScheme(
     outline = HighbeeColors.Line
 )
 
+private val HighbeeDarkScheme = darkColorScheme(
+    primary = Color(0xFF60A5FA),
+    onPrimary = Color(0xFF0F172A),
+    primaryContainer = Color(0xFF1E3A8A),
+    onPrimaryContainer = Color(0xFFDBEAFE),
+    secondary = Color(0xFF2DD4BF),
+    background = Color(0xFF0B1220),
+    onBackground = Color(0xFFF1F5F9),
+    surface = Color(0xFF111B2E),
+    onSurface = Color(0xFFF1F5F9),
+    surfaceVariant = Color(0xFF1E293B),
+    onSurfaceVariant = Color(0xFFCBD5E1),
+    outline = Color(0xFF334155)
+)
+
 @Composable
-fun HighbeeTheme(content: @Composable () -> Unit) {
+fun HighbeeTheme(darkTheme: Boolean = false, content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = HighbeeLightScheme,
+        colorScheme = if (darkTheme) HighbeeDarkScheme else HighbeeLightScheme,
         content = content
     )
 }

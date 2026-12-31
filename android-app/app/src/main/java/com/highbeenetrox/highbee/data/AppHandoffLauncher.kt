@@ -164,4 +164,73 @@ object AppHandoffLauncher {
             else -> false
         }
     }
+
+    fun openAppByQuery(context: Context, query: String): Boolean {
+        val q = query.trim().lowercase()
+        when (q) {
+            "gallery", "photos", "photo library" -> return openGallery(context)
+            "camera" -> return openCamera(context)
+            "files", "downloads", "documents", "downloaded documents", "file manager" -> return openDownloads(context)
+            "settings", "phone settings", "system settings" -> return openSystemSettings(context)
+            "whatsapp" -> return openWhatsAppChat(context, "", "")
+            "maps", "google maps" -> return openMaps(context, "")
+            "spotify", "music" -> return openSpotify(context, "")
+            "phone", "dialer" -> return openDialerOrCall(context, "", placeDirectly = false)
+        }
+        val pkg = AppDiscoveryRepository.findLaunchablePackage(context, query) ?: return false
+        val launch = context.packageManager.getLaunchIntentForPackage(pkg)?.apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        } ?: return false
+        return runCatching { context.startActivity(launch) }.isSuccess
+    }
+
+    fun openBrowserSearch(context: Context, query: String): Boolean {
+        val encoded = Uri.encode(query.ifBlank { "HIGHBEE" })
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=$encoded")).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return runCatching { context.startActivity(intent) }.isSuccess
+    }
+
+    fun openYouTubeSearch(context: Context, query: String): Boolean {
+        val encoded = Uri.encode(query.ifBlank { "music" })
+        val ytApp = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=$encoded")).apply {
+            setPackage("com.google.android.youtube")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        if (runCatching { context.startActivity(ytApp) }.isSuccess) return true
+        val web = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=$encoded")).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return runCatching { context.startActivity(web) }.isSuccess
+    }
+
+    fun openGallery(context: Context): Boolean {
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            type = "image/*"
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return runCatching { context.startActivity(intent) }.isSuccess
+    }
+
+    fun openCamera(context: Context): Boolean {
+        val intent = Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return runCatching { context.startActivity(intent) }.isSuccess
+    }
+
+    fun openDownloads(context: Context): Boolean {
+        val intent = Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return runCatching { context.startActivity(intent) }.isSuccess
+    }
+
+    fun openSystemSettings(context: Context): Boolean {
+        val intent = Intent(Settings.ACTION_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return runCatching { context.startActivity(intent) }.isSuccess
+    }
 }

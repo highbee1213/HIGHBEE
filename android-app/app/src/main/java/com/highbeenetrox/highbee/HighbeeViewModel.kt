@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.highbeenetrox.highbee.data.ActionPlan
+import com.highbeenetrox.highbee.data.AppDiscoveryRepository
 import com.highbeenetrox.highbee.data.AppHandoffLauncher
 import com.highbeenetrox.highbee.data.AssistantPhase
 import com.highbeenetrox.highbee.data.CommandLogEntry
@@ -12,8 +13,10 @@ import com.highbeenetrox.highbee.data.DeviceContactsRepository
 import com.highbeenetrox.highbee.data.HighbeeApiClient
 import com.highbeenetrox.highbee.data.HighbeePreferences
 import com.highbeenetrox.highbee.data.InstalledAppInfo
+import com.highbeenetrox.highbee.data.LocalCommandRouter
 import com.highbeenetrox.highbee.data.PendingMessageConfirmation
 import com.highbeenetrox.highbee.service.HighbeeAccessibilityService
+import com.highbeenetrox.highbee.service.HighbeeNotificationListener
 import com.highbeenetrox.highbee.service.HighbeeWakeService
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -59,7 +62,10 @@ class HighbeeViewModel(application: Application) : AndroidViewModel(application)
 
     fun refreshDeviceState() {
         _contacts.value = DeviceContactsRepository.loadContacts(app)
-        _installedApps.value = AppHandoffLauncher.listSupportedApps(app)
+        val curated = AppHandoffLauncher.listSupportedApps(app)
+        val discovered = AppDiscoveryRepository.discoverLaunchableApps(app)
+        val seenPkgs = curated.map { it.packageName }.toSet()
+        _installedApps.value = curated + discovered.filterNot { it.packageName in seenPkgs }
     }
 
     fun effectiveServerUrl(): String = prefsStore.getEffectiveServerUrl()
@@ -91,6 +97,13 @@ class HighbeeViewModel(application: Application) : AndroidViewModel(application)
             val prefs = preferences.value
             val currentContacts = DeviceContactsRepository.loadContacts(app)
             _contacts.value = currentContacts
+
+            // FAST PATH: Execute common device/app commands on-device in <10ms
+            val localPlan = LocalCommandRouter.tryRoute(trimmed)
+            if (localPlan != null) {
+                handlePlan(trimmed, localPlan, currentContacts)
+                return@launch
+            }
 
             when (val res = HighbeeApiClient.sendCommand(
                 baseUrl = effectiveServerUrl(),
@@ -191,13 +204,23 @@ class HighbeeViewModel(application: Application) : AndroidViewModel(application)
         }
 
         _localPhase.value = AssistantPhase.EXECUTING
-        if (prefs.autoOpenNativeApps) {
-            when (plan.intent) {
+        var replyText = plan.spokenReply
+        if (plan.intent == "read_notifications") {
+            replyText = HighbeeNotificationListener.formatSpokenSummary()
+        } else if (prefs.autoOpenNativeApps) {
+            val launched = when (plan.intent) {
                 "make_call" -> AppHandoffLauncher.openDialerOrCall(app, resolvedPhone)
                 "send_email" -> AppHandoffLauncher.openEmail(app, matched?.email.orEmpty().ifBlank { plan.recipient }, plan.subject, plan.message)
                 "navigate" -> AppHandoffLauncher.openMaps(app, plan.query.ifBlank { plan.message })
                 "play_music" -> AppHandoffLauncher.openSpotify(app, plan.query.ifBlank { plan.message })
+                "youtube_search" -> AppHandoffLauncher.openYouTubeSearch(app, plan.query)
+                "web_search" -> AppHandoffLauncher.openBrowserSearch(app, plan.query)
+                "open_app" -> AppHandoffLauncher.openAppByQuery(app, plan.query.ifBlank { plan.appName })
                 "toggle_setting" -> AppHandoffLauncher.applyDeviceSetting(app, plan.settingKey, plan.settingValue)
+                else -> true
+            }
+            if (!launched) {
+                replyText = "Could not open ${plan.appName}. Check that it is installed on this phone."
             }
         }
         prefsStore.appendHistory(
@@ -206,15 +229,15 @@ class HighbeeViewModel(application: Application) : AndroidViewModel(application)
                 rawCommand = rawCommand,
                 appId = plan.appId,
                 appName = plan.appName,
-                spokenReply = plan.spokenReply,
+                spokenReply = replyText,
                 status = "completed",
                 recipient = resolvedName,
                 message = plan.message
             )
         )
-        _lastReply.value = plan.spokenReply
+        _lastReply.value = replyText
         if (prefs.playChimes) audioEngine.playConfirmChime()
-        speak(plan.spokenReply, AssistantPhase.STANDBY)
+        speak(replyText, AssistantPhase.STANDBY)
     }
 
     fun confirmAndSendMessage(pending: PendingMessageConfirmation, autoTapSend: Boolean) {

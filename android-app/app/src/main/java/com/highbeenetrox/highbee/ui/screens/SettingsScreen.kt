@@ -79,17 +79,27 @@ fun SettingsScreen(
                 modifier = Modifier.fillMaxWidth()
             )
             SwitchRow(
-                title = "Always ask before sending messages",
-                subtitle = "Off: auto-verifies contact & active chat header, then sends automatically via Accessibility.",
+                title = "Require explicit confirmation before sending",
+                subtitle = "Recommended: previews the verified contact & message before Accessibility taps Send.",
                 checked = prefs.requireMessageConfirmation,
                 onChange = { v -> onUpdatePrefs { it.copy(requireMessageConfirmation = v) } }
             )
             SwitchRow(
                 title = "Open directly in phone apps",
-                subtitle = "Hands off to WhatsApp, Messages, Dialer, Maps, and Spotify.",
+                subtitle = "Hands off to WhatsApp, Messages, Dialer, Maps, Spotify, Chrome, YouTube, Files & installed apps.",
                 checked = prefs.autoOpenNativeApps,
                 onChange = { v -> onUpdatePrefs { it.copy(autoOpenNativeApps = v) } }
             )
+            Text("Appearance", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = HighbeeColors.Ink)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("light" to "Light", "dark" to "Dark", "system" to "System").forEach { (id, label) ->
+                    FilterChip(
+                        selected = prefs.themeMode == id,
+                        onClick = { onUpdatePrefs { it.copy(themeMode = id) } },
+                        label = { Text(label, fontSize = 12.sp) }
+                    )
+                }
+            }
         }
 
         // Wake phrase & standby
@@ -211,7 +221,7 @@ fun SettingsScreen(
                 ) { Text("Save & test connection", fontSize = 12.sp) }
             }
             Text(
-                text = "HIGHBEE v${BuildConfig.VERSION_NAME} · ${BuildConfig.DEVELOPER_NAME}\nPackage: ${BuildConfig.APPLICATION_ID}\nZero API keys stored inside APK.",
+                text = "HIGHBEE v${BuildConfig.VERSION_NAME} · Created by Lukman Ibrahim Olayiwola\n${BuildConfig.DEVELOPER_NAME} · Package: ${BuildConfig.APPLICATION_ID}\nZero API keys stored inside APK.",
                 fontSize = 11.sp,
                 color = HighbeeColors.InkMuted
             )

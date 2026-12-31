@@ -61,8 +61,14 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         setContent {
-            HighbeeTheme {
-                val prefs by viewModel.preferences.collectAsStateWithLifecycle()
+            val prefs by viewModel.preferences.collectAsStateWithLifecycle()
+            val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
+            val useDark = when (prefs.themeMode) {
+                "dark" -> true
+                "light" -> false
+                else -> systemDark
+            }
+            HighbeeTheme(darkTheme = useDark) {
                 val history by viewModel.history.collectAsStateWithLifecycle()
                 val contacts by viewModel.contacts.collectAsStateWithLifecycle()
                 val installedApps by viewModel.installedApps.collectAsStateWithLifecycle()

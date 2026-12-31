@@ -1,0 +1,100 @@
+name: Build & Test HIGHBEE iOS (Xcode)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["main", "master"]
+    paths:
+      - "ios-app/**"
+      - ".github/workflows/ios-build.yml"
+
+jobs:
+  build-ios:
+    name: Generate Xcode Project, Run Unit Tests & Build
+    runs-on: macos-14
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Select latest available Xcode
+        run: |
+          XCODE_APP="$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | tail -n 1 || true)"
+          if [ -n "$XCODE_APP" ]; then
+            sudo xcode-select -s "$XCODE_APP"
+          fi
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+
+      - name: Generate HIGHBEE.xcodeproj
+        working-directory: ios-app
+        run: |
+          xcodegen generate --spec project.yml
+          test -d HIGHBEE.xcodeproj
+
+      - name: Validate Info.plist & Privacy Manifest
+        working-directory: ios-app
+        run: |
+          plutil -lint Highbee/Info.plist
+          plutil -lint Highbee/PrivacyInfo.xcprivacy
+          BUNDLE_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' Highbee/Info.plist)"
+          echo "Bundle ID: $BUNDLE_ID"
+          test "$BUNDLE_ID" = "com.highbeenetrox.highbee"
+
+      - name: Pick available iOS Simulator
+        id: sim
+        run: |
+          SIM_ID="$(xcrun simctl list devices available 'iPhone' -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; ids=[dev['udid'] for k in sorted(d.keys(), reverse=True) if 'iOS' in k for dev in d[k] if dev.get('isAvailable') and 'iPhone' in dev.get('name','')]; print(ids[0] if ids else '')")"
+          if [ -z "$SIM_ID" ]; then
+            echo "::error::No available iPhone simulator found"
+            exit 1
+          fi
+          echo "udid=$SIM_ID" >> "$GITHUB_OUTPUT"
+          echo "Selected Simulator UDID: $SIM_ID"
+
+      - name: Run HIGHBEETests on iOS Simulator
+        working-directory: ios-app
+        run: |
+          xcodebuild test \
+            -project HIGHBEE.xcodeproj \
+            -scheme HIGHBEE \
+            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Build unsigned iOS device archive (compile check)
+        working-directory: ios-app
+        run: |
+          xcodebuild archive \
+            -project HIGHBEE.xcodeproj \
+            -scheme HIGHBEE \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -archivePath "${RUNNER_TEMP}/HIGHBEE.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+          ls -la "${RUNNER_TEMP}/HIGHBEE.xcarchive/Products/Applications/"
+
+      - name: Write iOS build summary report
+        if: always()
+        run: |
+          {
+            echo "## HIGHBEE iOS Build Report"
+            echo "- **Bundle ID:** \`com.highbeenetrox.highbee\`"
+            echo "- **Job Status:** \`${{ job.status }}\`"
+            echo "- **Note:** Simulator tests and unsigned \`generic/platform=iOS\` archive do not require an Apple Developer certificate. To export a signed \`.ipa\` for TestFlight or the App Store, open \`ios-app/HIGHBEE.xcodeproj\` in Xcode (or add Apple signing secrets) with your Team ID, distribution certificate, and provisioning profile."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload unsigned xcarchive artifact (when build succeeds)
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: highbee-ios-unsigned-xcarchive
+          path: ${{ runner.temp }}/HIGHBEE.xcarchive
+          retention-days: 14

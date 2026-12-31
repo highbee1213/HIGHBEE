@@ -35,6 +35,39 @@
   }
 }
 
+/* Optional user-selected dark theme (default remains calm light theme) */
+html.highbee-dark,
+html.highbee-dark body {
+  background-color: #0b1220 !important;
+  color: #f1f5f9 !important;
+}
+
+html.highbee-dark .bg-white {
+  background-color: #111b2e !important;
+}
+
+html.highbee-dark .bg-\[\#F6F8FB\] {
+  background-color: #0b1220 !important;
+}
+
+html.highbee-dark .bg-\[\#EDF1F7\] {
+  background-color: #1e293b !important;
+}
+
+html.highbee-dark .text-\[\#0F172A\] {
+  color: #f1f5f9 !important;
+}
+
+html.highbee-dark .text-\[\#475569\],
+html.highbee-dark .text-\[\#64748B\] {
+  color: #cbd5e1 !important;
+}
+
+html.highbee-dark .border-\[\#E2E8F0\],
+html.highbee-dark .divide-\[\#F1F5F9\] > :not(:first-child) {
+  border-color: #263449 !important;
+}
+
 /* Smooth luminous orb compositor-only animations */
 @keyframes vela-breathe-sleep {
   0%, 100% {

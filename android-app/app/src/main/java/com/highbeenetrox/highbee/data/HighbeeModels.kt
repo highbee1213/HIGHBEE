@@ -27,13 +27,14 @@ data class HighbeePreferences(
     val backgroundListening: Boolean = false,
     val keepScreenAwake: Boolean = true,
     val autoSleepSeconds: Int = 30,
-    val requireMessageConfirmation: Boolean = false,
+    val requireMessageConfirmation: Boolean = true,
     val autoOpenNativeApps: Boolean = true,
     val speakReplies: Boolean = true,
     val useStudioVoice: Boolean = true,
     val playChimes: Boolean = true,
     val voice: HighbeeVoice = HighbeeVoice.KORE,
-    val serverUrl: String = ""
+    val serverUrl: String = "",
+    val themeMode: String = "light"
 )
 
 data class DeviceContact(

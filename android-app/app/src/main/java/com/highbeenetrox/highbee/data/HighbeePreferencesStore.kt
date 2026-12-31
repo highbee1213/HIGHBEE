@@ -44,6 +44,7 @@ class HighbeePreferencesStore(context: Context) {
             putBoolean("play_chimes", updated.playChimes)
             putString("voice_id", updated.voice.id)
             putString("server_url", updated.serverUrl.trim().trimEnd('/'))
+            putString("theme_mode", updated.themeMode)
             apply()
         }
     }
@@ -66,13 +67,14 @@ class HighbeePreferencesStore(context: Context) {
             backgroundListening = prefs.getBoolean("background_listening", false),
             keepScreenAwake = prefs.getBoolean("keep_screen_awake", true),
             autoSleepSeconds = prefs.getInt("auto_sleep_seconds", 30),
-            requireMessageConfirmation = prefs.getBoolean("require_msg_confirm", false),
+            requireMessageConfirmation = prefs.getBoolean("require_msg_confirm", true),
             autoOpenNativeApps = prefs.getBoolean("auto_open_native_apps", true),
             speakReplies = prefs.getBoolean("speak_replies", true),
             useStudioVoice = prefs.getBoolean("use_studio_voice", true),
             playChimes = prefs.getBoolean("play_chimes", true),
             voice = HighbeeVoice.fromId(prefs.getString("voice_id", "Kore") ?: "Kore"),
-            serverUrl = prefs.getString("server_url", "") ?: ""
+            serverUrl = prefs.getString("server_url", "") ?: "",
+            themeMode = prefs.getString("theme_mode", "light") ?: "light"
         )
     }
 

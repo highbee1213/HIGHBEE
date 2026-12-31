@@ -98,12 +98,12 @@ export function NativeCompanionPanel() {
           </div>
           <div>
             <h2 className="text-base font-semibold text-[#0F172A]">
-              Native Android App &amp; OS Companion
+              Native Android &amp; iOS Projects
             </h2>
             <p className="text-xs text-[#64748B] mt-0.5 leading-relaxed max-w-xl">
-              Standalone Kotlin + Jetpack Compose Android project (<span className="font-mono">com.highbeenetrox.highbee</span>)
-              by <strong>HIGHBEENETROX Innovation</strong> with foreground microphone listening, explicit
-              message confirmation, real contacts integration, and Accessibility Service.
+              Download the standalone Kotlin + Jetpack Compose Android project and native Swift + SwiftUI
+              iOS/iPadOS project (<span className="font-mono">com.highbeenetrox.highbee</span>) created by{" "}
+              <strong>Lukman Ibrahim Olayiwola</strong>, founder of <strong>HIGHBEENETROX Innovation</strong>.
             </p>
           </div>
         </div>
@@ -115,7 +115,15 @@ export function NativeCompanionPanel() {
             className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
           >
             <Download className="w-3.5 h-3.5" />
-            <span>Download Android project (.zip)</span>
+            <span>Android (.zip)</span>
+          </a>
+          <a
+            href="/api/ios-companion/download-project"
+            download="highbee-ios-app.zip"
+            className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>iOS / iPad (.zip)</span>
           </a>
           {files.length > 0 && (
             <button
@@ -223,11 +231,11 @@ export function NativeCompanionPanel() {
       )}
 
       <p className="text-xs text-[#64748B] leading-relaxed">
-        The ZIP download includes the complete Gradle project (<span className="font-mono">android-app/</span>),
-        unit tests, adaptive launcher icon, Google Play release pack (<span className="font-mono">android-app/release/</span>),
-        and the GitHub Actions workflow (<span className="font-mono">.github/workflows/android-build.yml</span>) that
-        runs unit tests, verifies package ID <span className="font-mono">com.highbeenetrox.highbee</span>, and outputs
-        both a signed debug APK and an Android App Bundle (AAB). View the{" "}
+        Direct downloads include the Android Gradle project (<span className="font-mono">android-app/</span> with
+        universal app discovery, explicit-confirmation Accessibility, opt-in Notification Listener, unit tests, and
+        Google Play release pack) and the native iOS/iPadOS SwiftUI project (<span className="font-mono">ios-app/</span> with
+        Siri App Intents, Speech, Contacts, XCTest suite, and App Store pack). No GitHub account is required to
+        download or inspect either project. View the{" "}
         <a
           href="/privacy"
           className="text-[#2563EB] hover:underline font-medium"

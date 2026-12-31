@@ -6,8 +6,18 @@ import { fileURLToPath } from "node:url";
 import { GoogleGenAI } from "@google/genai";
 import { createServer as createViteServer } from "vite";
 import { buildZipBuffer, collectDirectoryFiles } from "./serverZip.ts";
+import { tryFastRouteCommand } from "./serverFastRouter.ts";
 
 dotenv.config();
+
+interface CachedAudio {
+  audioBase64: string;
+  mimeType: string;
+}
+
+const TTS_CACHE_MAX = 48;
+const ttsCache = new Map<string, CachedAudio>();
+const SERVER_BOOT_MS = Date.now();
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -186,18 +196,39 @@ interface CommandRequestBody {
 const app = express();
 app.use(express.json({ limit: "1mb" }));
 
-// Live health endpoint used by the native Android app (com.highbeenetrox.highbee)
+// Live health endpoint used by native Android & iOS apps (com.highbeenetrox.highbee)
 app.get("/api/health", (_req, res) => {
   res.json({
     status: "ok",
     app: "HIGHBEE",
+    creator: "Lukman Ibrahim Olayiwola",
     developer: "HIGHBEENETROX Innovation",
     packageId: "com.highbeenetrox.highbee",
+    iosBundleId: "com.highbeenetrox.highbee",
+    fastRouter: true,
+    ttsCacheSize: ttsCache.size,
     timestamp: new Date().toISOString(),
   });
 });
 
-// Hosted Privacy Policy URL for Google Play Console & Android app users
+// Live cross-platform capability inventory
+app.get("/api/platform/status", (_req, res) => {
+  const androidFiles = collectDirectoryFiles(path.resolve(__dirname, "android-app"), "android-app");
+  const iosFiles = collectDirectoryFiles(path.resolve(__dirname, "ios-app"), "ios-app");
+  res.json({
+    app: "HIGHBEE",
+    creator: "Lukman Ibrahim Olayiwola",
+    developer: "HIGHBEENETROX Innovation",
+    platforms: {
+      web: { status: "ready", fastRouter: true, ttsCacheEntries: ttsCache.size },
+      android: { status: "project_ready", packageId: "com.highbeenetrox.highbee", files: androidFiles.length },
+      ios: { status: "project_ready", bundleId: "com.highbeenetrox.highbee", files: iosFiles.length },
+    },
+    uptimeSeconds: Math.round((Date.now() - SERVER_BOOT_MS) / 1000),
+  });
+});
+
+// Hosted Privacy Policy URL for Google Play Console, Apple App Store & Web users
 app.get("/privacy", (_req, res) => {
   res.type("html").send(`<!doctype html>
 <html lang="en">
@@ -207,7 +238,7 @@ app.get("/privacy", (_req, res) => {
     <title>Privacy Policy — HIGHBEE</title>
     <style>
       body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #F6F8FB; color: #0F172A; line-height: 1.65; }
-      main { max-width: 760px; margin: 40px auto; padding: 36px 28px; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 20px; }
+      main { max-width: 780px; margin: 40px auto; padding: 36px 28px; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 20px; }
       h1 { margin: 0 0 6px; font-size: 28px; letter-spacing: -0.02em; }
       h2 { margin: 28px 0 8px; font-size: 17px; color: #0F172A; }
       p, li { font-size: 15px; color: #334155; }
@@ -221,36 +252,31 @@ app.get("/privacy", (_req, res) => {
     <main>
       <p class="meta"><a href="/">← Back to HIGHBEE</a></p>
       <h1>Privacy Policy — HIGHBEE</h1>
-      <p class="meta">Effective December 30, 2026 · Package <code>com.highbeenetrox.highbee</code> · HIGHBEENETROX Innovation</p>
-      <p>HIGHBEE is a hands-free voice assistant designed to help you launch actions across your own phone apps with clear user control and explicit confirmation before sending messages.</p>
+      <p class="meta">Effective December 30, 2026 · ID <code>com.highbeenetrox.highbee</code> · Created by Lukman Ibrahim Olayiwola · HIGHBEENETROX Innovation</p>
+      <p>HIGHBEE is a cross-platform hands-free voice assistant for Android, iOS, and Web designed to launch permitted actions across your apps with clear permission disclosures and explicit confirmation before sensitive actions.</p>
       <h2>1. Information HIGHBEE Accesses</h2>
       <ul>
-        <li><strong>Microphone &amp; Speech Recognition:</strong> Used only when you activate the HIGHBEE orb or enable background wake-word listening. While running in the background, a persistent notification with <strong>Wake</strong> and <strong>Stop</strong> controls is always displayed.</li>
-        <li><strong>Contacts:</strong> Read locally on your device to match spoken recipient names. Contact info is sent transiently over HTTPS solely to resolve the command and is not stored server-side.</li>
-        <li><strong>Accessibility Service:</strong> Used strictly to verify the active chat header matches the intended contact and complete the <strong>Send</strong> button tap inside supported messaging apps (WhatsApp, WhatsApp Business, Google Messages, Telegram). If a contact is ambiguous, missing a phone number, or the user enables "Always ask before sending messages", HIGHBEE pauses for manual confirmation. It never collects passwords or unrelated screen history and never bypasses Android security protections.</li>
-        <li><strong>Phone, Camera (Flashlight), Audio &amp; Overlay:</strong> Used only when you ask HIGHBEE to prepare or place a call, toggle the flashlight, adjust volume, or show the floating HIGHBEE orb while awake.</li>
-        <li><strong>History &amp; Preferences:</strong> Stored locally on your device (<code>allowBackup="false"</code>).</li>
+        <li><strong>Microphone &amp; Speech Recognition (Android, iOS &amp; Web):</strong> Used only when you activate the HIGHBEE orb, invoke Siri/Shortcuts, or enable foreground wake-word listening. On Android, a persistent notification with <strong>Wake</strong> and <strong>Stop</strong> controls is always displayed while active.</li>
+        <li><strong>Contacts:</strong> Read locally on your device solely to match spoken recipient names. Contact info is transmitted transiently over HTTPS only when needed to interpret a command and is not stored server-side.</li>
+        <li><strong>Android Accessibility Service:</strong> Used strictly after you explicitly confirm a message inside HIGHBEE to verify the active chat header matches the intended contact and tap <strong>Send</strong> in supported messaging apps. Never sends messages without explicit user confirmation, never collects passwords or unrelated screen history, and never bypasses OS security.</li>
+        <li><strong>Android Notification Access (Optional):</strong> Only active if you explicitly enable Notification Listener access in Android Settings, solely to summarize notifications when you ask HIGHBEE to read them.</li>
+        <li><strong>iOS Siri, App Intents &amp; URL Schemes:</strong> Uses Apple's legitimate system APIs only. HIGHBEE on iOS does not use Accessibility automation or unrestricted background microphone listening.</li>
+        <li><strong>History &amp; Preferences:</strong> Stored locally on your device (Android <code>allowBackup="false"</code>; iOS UserDefaults; Web localStorage).</li>
       </ul>
       <h2>2. Security &amp; Data Handling</h2>
-      <p>All communication between the Android app and backend uses encrypted HTTPS (<code>cleartextTrafficPermitted="false"</code>). No API keys or credentials are embedded inside the APK. HIGHBEE does not sell personal data, show third-party ads, or share user data with data brokers.</p>
+      <p>All network communication uses encrypted HTTPS. No API keys or credentials are embedded in frontend web bundles, Android APKs, or iOS binaries. HIGHBEE does not sell personal data, show third-party ads, or share user data with data brokers.</p>
       <h2>3. User Control &amp; Deletion</h2>
-      <p>You can clear command history in the app, stop background listening anytime from the notification or Settings, revoke OS permissions in Android Settings, or uninstall the app to remove all local data.</p>
+      <p>You can clear command history inside the app, pause listening anytime, revoke OS permissions in Android/iOS/browser Settings, or uninstall the app to remove all local data.</p>
       <h2>4. Contact</h2>
-      <p>For privacy questions or deletion requests, contact <strong>HIGHBEENETROX Innovation</strong> at <a href="mailto:bee09642@gmail.com">bee09642@gmail.com</a>.</p>
+      <p>For privacy questions or deletion requests, contact <strong>Lukman Ibrahim Olayiwola / HIGHBEENETROX Innovation</strong> at <a href="mailto:bee09642@gmail.com">bee09642@gmail.com</a>.</p>
     </main>
   </body>
 </html>`);
 });
 
 app.post("/api/assistant/command", async (req, res) => {
+  const startedAt = performance.now();
   try {
-    if (!process.env.GEMINI_API_KEY) {
-      res.status(500).json({
-        error: "Gemini API key is not configured. Check Settings > Secrets.",
-      });
-      return;
-    }
-
     const body = (req.body || {}) as CommandRequestBody;
     const rawCommand = typeof body.command === "string" ? body.command.trim() : "";
     if (!rawCommand) {
@@ -259,6 +285,30 @@ app.post("/api/assistant/command", async (req, res) => {
     }
 
     const contacts = Array.isArray(body.contacts) ? body.contacts.slice(0, 40) : [];
+
+    // FAST PATH: Bypass LLM completely for unambiguous device/app commands (<5ms)
+    const fastPlan = tryFastRouteCommand(rawCommand, contacts);
+    if (fastPlan) {
+      const timingMs = Math.round((performance.now() - startedAt) * 100) / 100;
+      res.setHeader("X-Highbee-Route", "fast_local");
+      res.setHeader("X-Highbee-Latency-Ms", String(timingMs));
+      res.setHeader("Server-Timing", `router;dur=${timingMs}`);
+      res.json({
+        rawCommand,
+        route: "fast_local",
+        timingMs,
+        plan: fastPlan,
+      });
+      return;
+    }
+
+    if (!process.env.GEMINI_API_KEY) {
+      res.status(500).json({
+        error: "Gemini API key is not configured. Check Settings > Secrets.",
+      });
+      return;
+    }
+
     const routines = Array.isArray(body.routines) ? body.routines.slice(0, 20) : [];
     const currentTime = body.currentTime || new Date().toISOString();
     const autoSendAll = body.autoSendAll !== false;
@@ -324,8 +374,14 @@ User Spoken Command:
     }
 
     const parsed = JSON.parse(jsonText);
+    const timingMs = Math.round((performance.now() - startedAt) * 100) / 100;
+    res.setHeader("X-Highbee-Route", "ai_model");
+    res.setHeader("X-Highbee-Latency-Ms", String(timingMs));
+    res.setHeader("Server-Timing", `ai;dur=${timingMs}`);
     res.json({
       rawCommand,
+      route: "ai_model",
+      timingMs,
       plan: parsed,
     });
   } catch (err: unknown) {
@@ -336,18 +392,38 @@ User Spoken Command:
 });
 
 app.post("/api/assistant/tts", async (req, res) => {
+  const startedAt = performance.now();
   try {
-    if (!process.env.GEMINI_API_KEY) {
-      res.status(500).json({ error: "Gemini API key is not configured." });
-      return;
-    }
-
     const text = typeof req.body?.text === "string" ? req.body.text.trim() : "";
     const allowedVoices = ["Kore", "Zephyr", "Puck", "Charon", "Fenrir"];
     const voice = allowedVoices.includes(req.body?.voice) ? req.body.voice : "Kore";
 
     if (!text) {
       res.status(400).json({ error: "Missing text to synthesize." });
+      return;
+    }
+
+    const normalized = text.slice(0, 400).replace(/\s+/g, " ").toLowerCase();
+    const cacheKey = `${voice}::${normalized}`;
+    const cached = ttsCache.get(cacheKey);
+    if (cached) {
+      // Refresh LRU insertion order
+      ttsCache.delete(cacheKey);
+      ttsCache.set(cacheKey, cached);
+      const timingMs = Math.round((performance.now() - startedAt) * 100) / 100;
+      res.setHeader("X-Highbee-Cache", "HIT");
+      res.setHeader("Server-Timing", `tts-cache;dur=${timingMs}`);
+      res.json({
+        audioBase64: cached.audioBase64,
+        mimeType: cached.mimeType,
+        cached: true,
+        timingMs,
+      });
+      return;
+    }
+
+    if (!process.env.GEMINI_API_KEY) {
+      res.status(500).json({ error: "Gemini API key is not configured." });
       return;
     }
 
@@ -383,9 +459,24 @@ app.post("/api/assistant/tts", async (req, res) => {
       return;
     }
 
-    res.json({
+    const entry: CachedAudio = {
       audioBase64: audio.data,
       mimeType: audio.mime_type || "audio/wav",
+    };
+    if (ttsCache.size >= TTS_CACHE_MAX) {
+      const oldestKey = ttsCache.keys().next().value;
+      if (oldestKey) ttsCache.delete(oldestKey);
+    }
+    ttsCache.set(cacheKey, entry);
+
+    const timingMs = Math.round((performance.now() - startedAt) * 100) / 100;
+    res.setHeader("X-Highbee-Cache", "MISS");
+    res.setHeader("Server-Timing", `tts;dur=${timingMs}`);
+    res.json({
+      audioBase64: entry.audioBase64,
+      mimeType: entry.mimeType,
+      cached: false,
+      timingMs,
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Voice synthesis failed.";
@@ -494,6 +585,28 @@ app.get("/api/android-companion/download-project", (_req, res) => {
     res.send(zipBuffer);
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Failed to create Android project archive.";
+    res.status(500).json({ error: message });
+  }
+});
+
+// Standalone native iOS (Swift + SwiftUI + App Intents) project ZIP download
+app.get("/api/ios-companion/download-project", (_req, res) => {
+  try {
+    const iosEntries = collectDirectoryFiles(
+      path.resolve(__dirname, "ios-app"),
+      "ios-app"
+    );
+    if (iosEntries.length === 0) {
+      res.status(404).json({ error: "iOS project source files were not found." });
+      return;
+    }
+    const zipBuffer = buildZipBuffer(iosEntries);
+    res.setHeader("Content-Type", "application/zip");
+    res.setHeader("Content-Disposition", 'attachment; filename="highbee-ios-app.zip"');
+    res.setHeader("Content-Length", String(zipBuffer.length));
+    res.send(zipBuffer);
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Failed to create iOS project archive.";
     res.status(500).json({ error: message });
   }
 });

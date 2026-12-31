@@ -15,6 +15,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -32,7 +33,7 @@ fun HistoryScreen(
     onRerun: (String) -> Unit,
     onClear: () -> Unit
 ) {
-    val formatter = SimpleDateFormat("MMM d, h:mm a", Locale.getDefault())
+    val formatter = remember { SimpleDateFormat("MMM d, h:mm a", Locale.getDefault()) }
 
     LazyColumn(
         modifier = Modifier
